@@ -51,7 +51,7 @@ services:
       CLEARML_SELF_SERVICE_FIXED_USER_IDS: ""
 
     ports:
-    - "8008:8008"
+    - "127.0.0.1:8008:8008"
     networks:
       - backend
       - frontend
@@ -101,7 +101,7 @@ services:
     - /opt/clearml/data/fileserver:/mnt/fileserver
     - /opt/clearml/config:/opt/clearml/config
     ports:
-    - "8081:8081"
+    - "127.0.0.1:8081:8081"
 
   mongo:
     networks:

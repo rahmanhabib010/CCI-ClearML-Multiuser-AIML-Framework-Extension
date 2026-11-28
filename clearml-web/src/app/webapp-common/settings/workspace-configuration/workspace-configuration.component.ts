@@ -11,28 +11,7 @@ interface CredentialSummary {access_key: string; label: string; last_used: strin
   selector: 'sm-workspace-configuration',
   templateUrl: './workspace-configuration.component.html',
   styleUrls: ['./workspace-configuration.component.scss'],
-  standalone: false,
-  styles: [`
-    .self-service-card { margin: 22px 0; padding: 22px; border: 1px solid #d9dfe9; border-radius: 8px; max-width: 900px; }
-    .self-service-card h3 { margin: 0 0 8px; }
-    .self-service-card button, .self-service-dialog button { cursor: pointer; padding: 9px 14px; border-radius: 5px; }
-    .self-service-card button:disabled, .self-service-dialog button:disabled { cursor: default; opacity: .5; }
-    .self-service-dialog-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; z-index: 2000; }
-    .self-service-dialog { position: relative; background: white; padding: 24px; border-radius: 12px; width: min(740px, calc(100vw - 40px)); max-height: 85vh; overflow-y: auto; }
-    .self-service-tabs { display: flex; gap: 12px; margin: 20px 0; }
-    .self-service-tabs button[aria-selected="true"] { border-bottom: 2px solid #0074c8; font-weight: bold; }
-    .self-service-config { background: #f1f4fb; padding: 16px; overflow-x: auto; white-space: pre; font: 12px/1.6 monospace; }
-    .self-service-notice { margin-top: 12px; color: #475569; }
-    .self-service-error { color: #b91c1c; margin: 12px 0; }
-    .self-service-close { float: right; }
-    .self-service-table { width: 100%; border-collapse: collapse; margin-top: 16px; }
-    .self-service-table th, .self-service-table td { padding: 10px 8px; border-bottom: 1px solid #d9dfe9; text-align: left; }
-    .self-service-table th { font-weight: 600; }
-    .self-service-table code { word-break: break-all; }
-    .self-service-revoke { color: #af2020; }
-    .self-service-hint { color: #586579; font-size: 12px; }
-    .self-service-actions { display: flex; gap: 10px; align-items: center; margin: 12px 0; }
-  `]
+  standalone: false
 })
 export class WorkspaceConfigurationComponent implements OnInit {
   private store = inject(Store);
@@ -44,6 +23,8 @@ export class WorkspaceConfigurationComponent implements OnInit {
   protected requesting = signal(false);
   protected requestError = signal('');
   protected shownCredentials = signal<PersonalCredential | null>(null);
+  protected showingExisting = signal(false);
+  protected showingKey = signal('');
   protected selectedTab = signal<CredentialTab>('python');
   protected myCredentials = signal<CredentialSummary[]>([]);
   protected revokingKey = signal('');
@@ -74,6 +55,7 @@ export class WorkspaceConfigurationComponent implements OnInit {
           this.requestError.set('The server did not return both credential values.');
           return;
         }
+        this.showingExisting.set(false);
         this.shownCredentials.set(result.credentials);
         this.existingCredentials.set(true);
         this.loadMyCredentials();
@@ -98,6 +80,28 @@ export class WorkspaceConfigurationComponent implements OnInit {
     });
   }
 
+  protected showMyCredential(accessKey: string): void {
+    if (!this.eligible() || this.showingKey() || !accessKey) {return;}
+    this.showingKey.set(accessKey);
+    this.requestError.set('');
+    this.authApi.authShowMyCredentials(accessKey).subscribe({
+      next: result => {
+        this.showingKey.set('');
+        if (!result?.credentials?.access_key || !result?.credentials?.secret_key) {
+          this.requestError.set('Could not retrieve the credential configuration.');
+          return;
+        }
+        this.showingExisting.set(true);
+        this.selectedTab.set('python');
+        this.shownCredentials.set(result.credentials);
+      },
+      error: () => {
+        this.showingKey.set('');
+        this.requestError.set('Unable to show your API credentials.');
+      }
+    });
+  }
+
   protected revokeMyCredential(accessKey: string): void {
     if (!this.eligible() || this.revokingKey() || !accessKey) {return;}
     if (!window.confirm('Revoke this API key? Applications using it will immediately lose access.')) {return;}
@@ -106,6 +110,7 @@ export class WorkspaceConfigurationComponent implements OnInit {
     this.authApi.authRevokeMyCredentials(accessKey).subscribe({
       next: () => {
         this.revokingKey.set('');
+        if (this.shownCredentials()?.access_key === accessKey) { this.closeCredentialDialog(); }
         this.loadMyCredentials();
       },
       error: () => {
@@ -138,6 +143,7 @@ export class WorkspaceConfigurationComponent implements OnInit {
 
   protected closeCredentialDialog(): void {
     this.shownCredentials.set(null); // Discard secret from component state after display.
+    this.showingExisting.set(false);
     this.requestError.set('');
   }
 }

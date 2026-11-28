@@ -23,6 +23,7 @@ from apiserver.bll.workers import WorkerBLL
 from apiserver.config_repo import config
 from apiserver.service_repo import APICall, endpoint
 from apiserver.utilities import extract_properties_to_lists
+from apiserver.services.worker_authorization import require_approved_worker
 
 log = config.logger(__file__)
 
@@ -64,6 +65,7 @@ def get_all(call: APICall, company_id: str, request: GetCountRequest):
 
 @endpoint("workers.register", min_version="2.4", request_data_model=RegisterRequest)
 def register(call: APICall, company_id, request: RegisterRequest):
+    require_approved_worker(call)
     worker = request.worker
     timeout = request.timeout
     queues = request.queues
@@ -90,6 +92,7 @@ def register(call: APICall, company_id, request: RegisterRequest):
 
 @endpoint("workers.unregister", min_version="2.4", request_data_model=WorkerRequest)
 def unregister(call: APICall, company_id, req_model: WorkerRequest):
+    require_approved_worker(call)
     worker_bll.unregister_worker(company_id, call.identity.user, req_model.worker)
 
 
@@ -97,6 +100,7 @@ def unregister(call: APICall, company_id, req_model: WorkerRequest):
     "workers.status_report", min_version="2.4", request_data_model=StatusReportRequest
 )
 def status_report(call: APICall, company_id, request: StatusReportRequest):
+    require_approved_worker(call)
     worker_bll.status_report(
         company_id=company_id,
         user_id=call.identity.user,

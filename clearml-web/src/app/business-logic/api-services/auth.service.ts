@@ -85,6 +85,13 @@ export class ApiAuthService {
         );
     }
 
+    /** Reveal one SDK key pair belonging only to the authenticated browser-session user. */
+    public authShowMyCredentials(accessKey: string): Observable<{credentials: {access_key: string; secret_key: string; label: string}}> {
+        return this.apiRequest.post<{credentials: {access_key: string; secret_key: string; label: string}}>(
+            `${this.basePath}/auth.show_my_credentials`, {access_key: accessKey}, {withCredentials: true}
+        );
+    }
+
     /** Revoke one key owned by the authenticated browser-session account. */
     public authRevokeMyCredentials(accessKey: string): Observable<{revoked: boolean}> {
         return this.apiRequest.post<{revoked: boolean}>(

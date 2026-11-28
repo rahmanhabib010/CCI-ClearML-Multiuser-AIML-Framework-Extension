@@ -39,6 +39,9 @@ from apiserver.services.utils import (
     unescape_metadata,
 )
 from apiserver.utilities import extract_properties_to_lists
+from apiserver.services.worker_authorization import require_approved_worker
+
+from apiserver.services.queue_admin_authorization import require_queue_admin
 
 worker_bll = WorkerBLL()
 queue_bll = QueueBLL(worker_bll)
@@ -116,6 +119,7 @@ def get_all(call: APICall, company: str, request: GetAllRequest):
 
 @endpoint("queues.create", min_version="2.4")
 def create(call: APICall, company_id, request: CreateRequest):
+    require_queue_admin(call)
     tags, system_tags = conform_tags(
         call, request.tags, request.system_tags, validate=True
     )
@@ -136,6 +140,7 @@ def create(call: APICall, company_id, request: CreateRequest):
     response_data_model=UpdateResponse,
 )
 def update(call: APICall, company_id, request: UpdateRequest):
+    require_queue_admin(call)
     data = call.data_model_for_partial_update
     conform_tag_fields(call, data, validate=True)
     escape_metadata(data)
@@ -148,6 +153,7 @@ def update(call: APICall, company_id, request: UpdateRequest):
 
 @endpoint("queues.delete", min_version="2.4")
 def delete(call: APICall, company_id, request: DeleteRequest):
+    require_queue_admin(call)
     queue_bll.delete(
         company_id=company_id,
         user_id=call.identity.user,
@@ -171,6 +177,7 @@ def add_task(call: APICall, company_id, request: AddTaskRequest):
 
 @endpoint("queues.get_next_task")
 def get_next_task(call: APICall, company_id, request: GetNextTaskRequest):
+    require_approved_worker(call)
     entry = queue_bll.get_next_task(
         company_id=company_id, queue_id=request.queue, task_id=request.task
     )
@@ -204,6 +211,7 @@ def remove_task(call: APICall, company_id, request: RemoveTaskRequest):
 
 @endpoint("queues.clear_queue")
 def clear_queue(call: APICall, company_id, request: QueueRequest):
+    require_queue_admin(call)
     call.result.data = {
         "removed_tasks": queue_bll.clear_queue(
             company_id=company_id,
@@ -337,6 +345,7 @@ def get_queue_metrics(
 def add_or_update_metadata(
     call: APICall, company_id: str, request: AddOrUpdateMetadataRequest
 ):
+    require_queue_admin(call)
     queue_id = request.queue
     queue = queue_bll.get_by_id(company_id=company_id, queue_id=queue_id, only=("id",))
     return {
@@ -348,6 +357,7 @@ def add_or_update_metadata(
 
 @endpoint("queues.delete_metadata", min_version="2.13")
 def delete_metadata(call: APICall, company_id: str, request: DeleteMetadataRequest):
+    require_queue_admin(call)
     queue_id = request.queue
     queue = queue_bll.get_by_id(company_id=company_id, queue_id=queue_id, only=("id",))
     return {"updated": Metadata.delete_metadata(queue, keys=request.keys)}

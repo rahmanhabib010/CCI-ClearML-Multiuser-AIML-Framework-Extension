@@ -376,6 +376,25 @@ def my_credentials(call: APICall, *_, **__):
     }
 
 
+@endpoint("auth.show_my_credentials")
+def show_my_credentials(call: APICall, *_, **__):
+    """Browser-session-only reveal of an existing credential belonging to this user."""
+    user = _self_service_credential_user(call)
+    access_key = call.data.get("access_key")
+    if not isinstance(access_key, str) or not access_key:
+        raise errors.bad_request.InvalidAccessKey("Missing access key")
+    # Never accept a caller-supplied user_id. Do not log the returned secret.
+    for credential in user.credentials:
+        if secrets.compare_digest(credential.key, access_key):
+            call.result.data = {"credentials": {
+                "access_key": credential.key,
+                "secret_key": credential.secret,
+                "label": credential.label or "",
+            }}
+            return
+    raise errors.bad_request.InvalidAccessKey("Credential not found in your account")
+
+
 @endpoint("auth.revoke_my_credentials")
 def revoke_my_credentials(call: APICall, *_, **__):
     """Browser-only self-revocation; user ID cannot be submitted by the caller."""
